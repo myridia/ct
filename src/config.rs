@@ -35,6 +35,33 @@ fn write_config(config: &AppConfig) {
     fs::write(config_path, toml).unwrap();
 }
 
+pub fn save_show_recent_files(show: bool) {
+    let mut config = get_config();
+    config.show_recent_files = show;
+    write_config(&config);
+}
+
+pub fn save_recent_files(files: &[String]) {
+    let mut config = get_config();
+    config.recent_files = files.to_vec();
+    write_config(&config);
+}
+
+pub fn save_remember_password(remember: bool, password: &str) {
+    let mut config = get_config();
+    config.remember_password = remember;
+    config.saved_password = if remember { password.to_string() } else { String::new() };
+    write_config(&config);
+}
+
+pub fn save_saved_password(password: &str) {
+    let mut config = get_config();
+    if config.remember_password {
+        config.saved_password = password.to_string();
+        write_config(&config);
+    }
+}
+
 pub fn get_config() -> AppConfig {
     let config = match load_or_initialize() {
         Ok(v) => v,
@@ -53,6 +80,10 @@ pub fn get_config() -> AppConfig {
                 language: "en-US".to_string(),
                 last_dir: String::new(),
                 toolbar: default_toolbar(),
+                show_recent_files: false,
+                recent_files: Vec::new(),
+                remember_password: false,
+                saved_password: String::new(),
             }
         }
     };
@@ -85,6 +116,14 @@ pub struct AppConfig {
     pub last_dir: String,
     #[serde(default = "default_toolbar")]
     pub toolbar: Vec<String>,
+    #[serde(default)]
+    pub show_recent_files: bool,
+    #[serde(default)]
+    pub recent_files: Vec<String>,
+    #[serde(default)]
+    pub remember_password: bool,
+    #[serde(default)]
+    pub saved_password: String,
 }
 
 fn default_toolbar() -> Vec<String> {
@@ -107,6 +146,10 @@ impl Default for AppConfig {
             language: lang,
             last_dir: String::new(),
             toolbar: default_toolbar(),
+            show_recent_files: false,
+            recent_files: Vec::new(),
+            remember_password: false,
+            saved_password: String::new(),
         }
     }
 }

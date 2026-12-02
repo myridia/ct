@@ -93,8 +93,12 @@ Stored at `~/.ct/config.toml`:
 language = "en-US"
 last_dir = ""
 toolbar = ["open", "save", "search", "close"]
+show_recent_files = false
+recent_files = []
+remember_password = false
+saved_password = ""
 ```
-Created automatically on first run. Defaults to system locale if available in i18n/, else `en-US`. `toolbar` lists the buttons shown in the button row; edit it in **Settings → Toolbar**. Missing fields fall back to defaults.
+Created automatically on first run. Defaults to system locale if available in i18n/, else `en-US`. `toolbar` lists the buttons shown in the button row; edit it in **Settings → Toolbar**. `show_recent_files` enables the File menu recent-files list; `recent_files` stores the last opened/saved CT paths (max 10). `remember_password` optionally restores/saves the password in config. Missing fields fall back to defaults.
 
 ## Build & Run
 
