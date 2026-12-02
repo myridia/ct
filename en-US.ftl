@@ -19,3 +19,6 @@ settings = Settings
 help = Help
 languages = Languages
 select_a_language = Select a Language
+recent_files = Recent Files
+show_recent_files = Show Recent Files
+remember_password = Remember Password

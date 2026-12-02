@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // hide console window on Windows in release
 
 extern crate ct_nox;
-use ct::config::{get_config, save_config, save_last_dir, save_toolbar};
+use ct::config::{get_config, save_config, save_last_dir, save_recent_files, save_remember_password, save_saved_password, save_show_recent_files, save_toolbar};
 use ct::icon::get_icon;
 use ct_nox::ct_nox::{encrypt_dir, read_file, write_file};
 use ct_nox::decrypt::decrypt;
@@ -82,6 +82,9 @@ struct CT {
     _password: String,
     last_dir: String,
     toolbar: Vec<String>,
+    show_recent_files: bool,
+    recent_files: Vec<String>,
+    remember_password: bool,
 
     search_bar: bool,
     show_popup: bool,
@@ -170,6 +173,30 @@ impl CT {
         });
     }
 
+    fn add_recent_file(&mut self, path: &str) {
+        if path.is_empty() {
+            return;
+        }
+        self.recent_files.retain(|p| p != path);
+        self.recent_files.insert(0, path.to_string());
+        if self.recent_files.len() > 10 {
+            self.recent_files.truncate(10);
+        }
+        save_recent_files(&self.recent_files);
+    }
+
+    fn open_ct_file(&mut self, path: String, ctx: &egui::Context) {
+        let password = self._password.clone();
+        self.start_job("Decrypting…", ctx, move || {
+            let ct = read_file(&path);
+            let text = decrypt(&ct, &password);
+            JobDone::SetText {
+                text,
+                picked_path: Some(path),
+            }
+        });
+    }
+
     fn poll_job(&mut self, ctx: &egui::Context) {
         let mut done = None;
         if let Some(rx) = self.job_rx.as_ref() {
@@ -191,7 +218,8 @@ impl CT {
                     self.text = text;
                     if let Some(path) = picked_path {
                         self.picked_path = path.clone();
-                        self.open_file = path;
+                        self.open_file = path.clone();
+                        self.add_recent_file(&path);
                     }
                 }
                 JobDone::Status(s) => {
@@ -580,6 +608,11 @@ impl Default for CT {
         let language = fl!(loader, "languages");
         let select_a_language = fl!(loader, "select_a_language");
 
+        let saved_password = if config.remember_password {
+            config.saved_password.clone()
+        } else {
+            String::new()
+        };
         CT {
             loader: loader,
             text: "".to_string(),
@@ -592,7 +625,7 @@ impl Default for CT {
             job_rx: None,
             cursor1: 0,
             cursor2: 0,
-            _password: "".to_string(),
+            _password: saved_password,
             st: "".to_string(),
             r: 0..0,
             _hide_password: false,
@@ -627,6 +660,9 @@ impl Default for CT {
             password: password,
             last_dir: config.last_dir,
             toolbar: config.toolbar,
+            show_recent_files: config.show_recent_files,
+            recent_files: config.recent_files,
+            remember_password: config.remember_password,
         }
     }
 }
@@ -704,12 +740,15 @@ impl eframe::App for CT {
                     let button_height = 20.0;
                     let button_size = egui::Vec2::new(button_width, button_height);
 
-                    let _password = ui.add(
+                    let password_response = ui.add(
                         egui::TextEdit::singleline(&mut self._password)
                             .hint_text(&self.password)
                             .desired_width(password_width)
                             .password(!self._hide_password),
                     );
+                    if password_response.changed() && self.remember_password {
+                        save_saved_password(&self._password);
+                    }
 
                     let button_text = if self._hide_password {
                         &self.hide_password
@@ -763,15 +802,7 @@ impl eframe::App for CT {
                                             self.pick_file_dialog(rfd::FileDialog::new())
                                         {
                                             let path_str = path.display().to_string();
-                                            let password = self._password.clone();
-                                            self.start_job("Decrypting…", ctx, move || {
-                                                let ct = read_file(&path_str);
-                                                let text = decrypt(&ct, &password);
-                                                JobDone::SetText {
-                                                    text,
-                                                    picked_path: Some(path_str),
-                                                }
-                                            });
+                                            self.open_ct_file(path_str, ctx);
                                         }
                                     }
                                     "save" => {
@@ -785,6 +816,7 @@ impl eframe::App for CT {
                                         if let Some(path) = target {
                                             self.picked_path = path.clone();
                                             self.open_file = path.clone();
+                                            self.add_recent_file(&path);
                                             let text = self.text.clone();
                                             let password = self._password.clone();
                                             self.start_job("Encrypting…", ctx, move || {
@@ -1036,18 +1068,28 @@ impl eframe::App for CT {
                         self.panel_setting = false;
                         if let Some(path) = self.pick_file_dialog(rfd::FileDialog::new()) {
                             let path_str = path.display().to_string();
-                            let password = self._password.clone();
-                            self.start_job("Decrypting…", ctx, move || {
-                                let ct = read_file(&path_str);
-                                let text = decrypt(&ct, &password);
-                                JobDone::SetText {
-                                    text,
-                                    picked_path: Some(path_str),
-                                }
-                            });
+                            self.open_ct_file(path_str, ctx);
                         }
 
                         ui.close_menu();
+                    }
+                    if self.show_recent_files {
+                        let recent = self.recent_files.clone();
+                        ui.menu_button(fl!(&self.loader, "recent_files"), |ui| {
+                            if recent.is_empty() {
+                                ui.label("-");
+                            } else {
+                                for path in recent {
+                                    let label = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
+                                    if ui.button(label).on_hover_text(&path).clicked() {
+                                        self.panel_central = true;
+                                        self.panel_setting = false;
+                                        self.open_ct_file(path, ctx);
+                                        ui.close_menu();
+                                    }
+                                }
+                            }
+                        });
                     }
                     if ui.button("Save CT File").clicked() {
                         self.panel_central = true;
@@ -1062,6 +1104,7 @@ impl eframe::App for CT {
                         if let Some(path) = target {
                             self.picked_path = path.clone();
                             self.open_file = path.clone();
+                            self.add_recent_file(&path);
                             let text = self.text.clone();
                             let password = self._password.clone();
                             self.start_job("Encrypting…", ctx, move || {
@@ -1079,6 +1122,7 @@ impl eframe::App for CT {
                             let path = ensure_extension(&path.display().to_string(), ".ct");
                             self.picked_path = path.clone();
                             self.open_file = path.clone();
+                            self.add_recent_file(&path);
                             let text = self.text.clone();
                             let password = self._password.clone();
                             self.start_job("Encrypting…", ctx, move || {
@@ -1210,6 +1254,16 @@ impl eframe::App for CT {
                         self.panel_setting = true;
 
                         ui.close_menu();
+                    }
+                    let mut show_recent = self.show_recent_files;
+                    if ui.checkbox(&mut show_recent, fl!(&self.loader, "show_recent_files")).changed() {
+                        self.show_recent_files = show_recent;
+                        save_show_recent_files(show_recent);
+                    }
+                    let mut remember_password = self.remember_password;
+                    if ui.checkbox(&mut remember_password, fl!(&self.loader, "remember_password")).changed() {
+                        self.remember_password = remember_password;
+                        save_remember_password(remember_password, &self._password);
                     }
                     if ui.button("Toolbar").clicked() {
                         self.show_toolbar_window = true;
