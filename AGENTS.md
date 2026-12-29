@@ -1,5 +1,7 @@
 # AGENTS.md — ct
 
+Agent7: read Agents7.md first.
+
 ## What it is
 
 **ct** is a Rust desktop text editor with built-in AES-128-GCM encryption. It derives the AES key from the password with PBKDF2-HMAC-SHA256 and a random salt, producing a hex-encoded string in the format `v2/pbkdf2-sha256/iterations/salt/nonce/ciphertext/mac`. The old `nonce/ciphertext/mac` format is still read. Two variants exist:

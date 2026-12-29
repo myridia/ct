@@ -670,6 +670,20 @@ impl Default for CT {
 impl eframe::App for CT {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_job(ctx);
+
+        egui::TopBottomPanel::bottom("status_panel").show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                if let Some(label) = &self.busy_label {
+                    ui.spinner();
+                    ui.label(label);
+                    ui.separator();
+                }
+                ui.label(format!("{0}: {1}", &self.status, self.status_text));
+                ui.separator();
+                ui.label(&self.open_file);
+            });
+        });
+
         if self.panel_central == false && self.panel_setting == true {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.add_space(20.0);
@@ -1280,19 +1294,6 @@ impl eframe::App for CT {
                         open_url("https://myridia.com");
                     }
                 });
-            });
-        });
-
-        egui::TopBottomPanel::bottom("status_panel").show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                if let Some(label) = &self.busy_label {
-                    ui.spinner();
-                    ui.label(label);
-                    ui.separator();
-                }
-                ui.label(format!("{0}: {1}", &self.status, self.status_text));
-                ui.separator();
-                ui.label(&self.open_file);
             });
         });
     }

@@ -3,5 +3,7 @@
 # Marker: @N or @N-M, optionally followed by [a=start anchor,b=end anchor].
 # Get Commentor: https://commentor.myridia.com/
 
-@1
-Add a comment for src/main.rs.
+@674-683 [a=egui::TopBottomPanel::bottom("status_panel").show(ctx\, |ui| {,b=ui.label(&self.open_file);]
+The status bar must be added before the CentralPanel. egui gives the CentralPanel all the space
+that is left at that moment; when the bar came last, it covered the last lines of a long text.
+The top menu is still added after the CentralPanel, the add_space(20.0) there keeps its room free.
