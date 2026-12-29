@@ -53,6 +53,9 @@ ct_nox image-decode -f secret.png -p "pass"
 If you are using or are interested in this App, please send me some Feedback.
 Any comment, request, critic or whatsoever is very welcome! <veto@myridia.com>
 
+## Task menu
+`./ask.sh` shows a menu to run, build, package and clean ct. Each task is a script in `ask.d/`.
+
 ## Compile for Linux Debian
 ### Add lib requirements
 ```Bash
